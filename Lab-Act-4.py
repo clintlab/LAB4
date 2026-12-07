@@ -1,28 +1,29 @@
 import streamlit as st
-import streamlit.components.v1 as components
+import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 
 # =============================================================================
-# 1. PAGE CONFIG & HUD THEME STYLING
+# 1. PAGE CONFIG & INSTRUMENT-PANEL STYLING
 # =============================================================================
 st.set_page_config(
-    page_title="BSEE Transformer Laboratory - Nameplate Analysis HUD",
+    page_title="BSEE Transformer Laboratory - Lab 4: Autotransformer",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
-HUD_CSS = """
+THEME_CSS = """
 <style>
-    /* Main App Background */
+    /* Main Background */
     .stApp {
-        background-color: #030508;
-        color: #E2E8F0;
-        font-family: 'Consolas', 'Courier New', monospace;
+        background-color: #08111f;
+        color: #e5f2ff;
+        font-family: 'Segoe UI', sans-serif;
     }
 
-    /* Tighten top padding and hide Streamlit chrome */
+    /* Tighten layout & hide Streamlit chrome */
     .block-container {
-        padding-top: 1.5rem !important;
+        padding-top: 1.2rem !important;
         padding-bottom: 1.5rem !important;
         max-width: 100% !important;
     }
@@ -34,10 +35,31 @@ HUD_CSS = """
         visibility: hidden;
     }
 
-    /* Style native st.container(border=True) as HUD Panels */
+    /* Header Banner */
+    .lab-header {
+        text-align: center;
+        border-bottom: 2px solid #ffc857;
+        padding-bottom: 8px;
+        margin-bottom: 14px;
+    }
+    .lab-title {
+        color: #35a9ff;
+        font-size: 1.55rem;
+        font-weight: bold;
+        letter-spacing: 0.5px;
+    }
+    .lab-subtitle {
+        color: #e5f2ff;
+        font-family: 'Consolas', monospace;
+        font-size: 0.9rem;
+        font-weight: bold;
+        margin-top: 2px;
+    }
+
+    /* Panel Containers (st.container(border=True)) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #090E17 !important;
-        border: 1px solid #1A2B4C !important;
+        background-color: #0f1d31 !important;
+        border: 1px solid #203b5c !important;
         border-radius: 0px !important;
         padding: 0px !important;
     }
@@ -45,461 +67,264 @@ HUD_CSS = """
         padding: 12px !important;
     }
 
-    /* HUD Panel Title Bars */
-    .hud-title-bar {
-        background-color: #1A2B4C;
-        color: #E2E8F0;
+    /* Amber Section Header Bars */
+    .section-bar {
+        background-color: #ffc857;
+        color: #050b14;
         font-family: 'Consolas', monospace;
         font-size: 0.85rem;
         font-weight: bold;
-        padding: 5px 10px;
-        margin: -12px -12px 10px -12px;
+        padding: 4px 10px;
+        margin: -12px -12px 12px -12px;
         letter-spacing: 0.5px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
     }
 
-    /* Top Header Banner */
-    .main-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 2px solid #1A2B4C;
-        padding-bottom: 8px;
-        margin-bottom: 14px;
-    }
-    .main-title {
-        color: #00F0FF;
-        font-size: 1.45rem;
-        font-weight: bold;
-        letter-spacing: 1px;
-    }
-    .sys-status {
-        color: #00FF41;
-        font-size: 0.85rem;
-    }
-
-    /* Input Fields Styling */
+    /* Input Fields */
     div[data-baseweb="input"] {
-        background-color: #030508 !important;
-        border: 1px solid #004455 !important;
+        background-color: #050b14 !important;
+        border: 1px solid #203b5c !important;
         border-radius: 0px !important;
     }
     div[data-baseweb="input"]:focus-within {
-        border-color: #00F0FF !important;
+        border-color: #35a9ff !important;
     }
     input {
-        color: #00F0FF !important;
-        font-family: 'Consolas', monospace !important;
-        font-size: 0.9rem !important;
-    }
-    label p, .stCaption p {
-        color: #64748B !important;
-        font-family: 'Consolas', monospace !important;
-        font-size: 0.78rem !important;
-    }
-
-    /* Primary & Secondary Buttons */
-    div.stButton > button {
-        background-color: #030508 !important;
-        color: #00F0FF !important;
-        border: 1px solid #00F0FF !important;
-        border-radius: 0px !important;
+        color: #35a9ff !important;
         font-family: 'Consolas', monospace !important;
         font-weight: bold !important;
+    }
+    label p {
+        color: #e5f2ff !important;
+        font-size: 0.85rem !important;
+    }
+
+    /* Buttons */
+    div.stButton > button {
+        background-color: #17649b !important;
+        color: #e5f2ff !important;
+        border: 1px solid #203b5c !important;
+        border-radius: 0px !important;
+        font-family: 'Segoe UI', sans-serif !important;
+        font-weight: bold !important;
         width: 100%;
-        padding: 0.55rem !important;
-        margin-top: 6px;
+        padding: 0.45rem !important;
     }
     div.stButton > button:hover {
-        background-color: #00F0FF !important;
-        color: #030508 !important;
-    }
-    div.stButton > button[kind="secondary"] {
-        color: #FF003C !important;
-        border-color: #FF003C !important;
-    }
-    div.stButton > button[kind="secondary"]:hover {
-        background-color: #FF003C !important;
-        color: #030508 !important;
+        background-color: #ffc857 !important;
+        color: #050b14 !important;
+        border-color: #ffc857 !important;
     }
 
-    /* Status Rows */
-    .status-row {
-        display: flex;
-        justify-content: space-between;
-        padding: 6px 0;
-        border-bottom: 1px solid #111B2C;
-        font-size: 0.85rem;
+    /* Muted Note Box */
+    .muted-note {
+        color: #8da7c4;
+        font-family: 'Consolas', monospace;
+        font-size: 0.8rem;
+        line-height: 1.4;
+        margin-top: 12px;
     }
-    .status-label {
-        color: #64748B;
+
+    /* Readout Screen */
+    .readout-box {
+        background-color: #050b14;
+        border: 1px solid #203b5c;
+        color: #e5f2ff;
+        padding: 12px 14px;
+        font-family: 'Segoe UI', sans-serif;
+        font-size: 0.92rem;
+        line-height: 1.5;
+        white-space: pre-line;
     }
-    .status-val {
-        color: #00F0FF;
+    .readout-heading {
+        color: #63e6ff;
+        font-family: 'Consolas', monospace;
         font-weight: bold;
-    }
-
-    /* Blinking Live Dot */
-    @keyframes blink {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.15; }
-    }
-    .live-dot {
-        color: #00FF41;
-        animation: blink 1s infinite;
     }
 </style>
 """
-st.markdown(HUD_CSS, unsafe_allow_html=True)
+st.markdown(THEME_CSS, unsafe_allow_html=True)
 
-TEST_VOLTAGE_DEFAULT = 120.0
+# Theme Constants
+SCREEN = "#050b14"
+PANEL = "#0f1d31"
+BORDER = "#203b5c"
+BLUE = "#35a9ff"
+CYAN = "#63e6ff"
+AMBER = "#ffc857"
+TEXT = "#e5f2ff"
+MUTED = "#8da7c4"
 
-# =============================================================================
-# 2. SESSION STATE INITIALIZATION
-# =============================================================================
-if "results" not in st.session_state:
-    st.session_state.results = []
-if "current" not in st.session_state:
-    st.session_state.current = None
-
-
-# =============================================================================
-# 3. CALCULATION FUNCTIONS
-# =============================================================================
-def validate_positive(value_str, field_name):
-    if value_str is None or str(value_str).strip() == "":
-        raise ValueError(f"{field_name} is empty.")
-    try:
-        value = float(value_str)
-    except ValueError:
-        raise ValueError(f"{field_name} must be numeric.")
-    if value <= 0:
-        raise ValueError(f"{field_name} must be a positive, non-zero value.")
-    return value
-
-
-def calculate_nameplate(kva, v1, v2, frequency, test_voltage):
-    if kva <= 0 or v1 <= 0 or v2 <= 0 or frequency <= 0 or test_voltage <= 0:
-        raise ValueError("All nameplate values must be positive and non-zero.")
-
-    a = v1 / v2
-    i1 = (kva * 1000.0) / v1
-    i2 = (kva * 1000.0) / v2
-    v2_test = test_voltage / a
-    vm_add = test_voltage + v2_test
-    vm_sub = test_voltage - v2_test
-
-    return {
-        "a": a,
-        "i1": i1,
-        "i2": i2,
-        "v2_test": v2_test,
-        "vm_add": vm_add,
-        "vm_sub": vm_sub,
-    }
-
-
-def calculate_reflected_impedance(z2, a):
-    return (a ** 2) * z2
+COMPARISON_PAIRS = [(240, 220), (240, 208), (480, 240), (480, 120)]
 
 
 # =============================================================================
-# 4. ISOLATED HTML/SVG TRANSFORMER VISUALIZATION
+# 2. ENGINEERING CALCULATIONS
 # =============================================================================
-def get_transformer_html(current_record):
-    w, h = 760, 390
-    cx, cy = w / 2, h / 2
-    core_w, core_h = 330, 230
-    thick = 42
+def autotransformer_ratio(V1, V2):
+    """Return the step-down ratio and theoretical copper-saving percentage."""
+    if V1 <= V2 or V2 <= 0:
+        raise ValueError("A step-down autotransformer requires V1 > V2 > 0.")
+    ratio = V1 / V2
+    copper_saving = (1 - 1 / ratio) * 100
+    return ratio, copper_saving
 
-    if current_record:
-        v1_txt = f"{current_record['v1']:.1f} V"
-        i1_txt = f"{current_record['i1']:.3f} A"
-        v2_txt = f"{current_record['v2']:.1f} V"
-        i2_txt = f"{current_record['i2']:.3f} A"
-        a_txt = f"a = {current_record['a']:.2f}"
-        sub_txt = f"{current_record['kva']:.2f} kVA  |  {current_record['freq']:.1f} Hz"
-    else:
-        v1_txt, i1_txt, v2_txt, i2_txt = "-- V", "-- A", "-- V", "-- A"
-        a_txt = "a = --"
-        sub_txt = "AWAITING INPUT"
 
-    laminations = ""
-    for i in range(8, -1, -1):
-        off = i * 1.5
-        fill = "#2A3B52" if i == 0 else ("#121A26" if i % 2 == 0 else "#1F2D40")
-        laminations += f'''
-        <rect x="{cx - core_w/2 - off}" y="{cy - core_h/2 - off}"
-              width="{core_w}" height="{core_h}"
-              fill="{fill}" stroke="#080C14" stroke-width="1"/>
-        '''
-
-    windings = ""
-    left_x = cx - core_w / 2
-    right_x = cx + core_w / 2
-    loops = 10
-    for side_x in [left_x, right_x]:
-        for i in range(loops):
-            y = cy - core_h / 2 + thick + (i * (core_h - 2 * thick) / loops)
-            windings += f'''
-            <ellipse cx="{side_x}" cy="{y + 7}" rx="22" ry="6" fill="#662200"/>
-            <ellipse cx="{side_x}" cy="{y + 5}" rx="22" ry="6" fill="#FF5500" stroke="#AA3300" stroke-width="1"/>
-            <ellipse cx="{side_x}" cy="{y + 3}" rx="17" ry="2" fill="#FFB380"/>
-            '''
-
-    return f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-    <style>
-        body {{
-            margin: 0;
-            padding: 0;
-            background-color: #090E17;
-            overflow: hidden;
-        }}
-        @keyframes fluxFlow {{
-            to {{ stroke-dashoffset: -28; }}
-        }}
-        .flux-path {{
-            animation: fluxFlow 1.1s linear infinite;
-        }}
-    </style>
-    </head>
-    <body>
-    <svg viewBox="0 0 {w} {h}" width="100%" height="390" preserveAspectRatio="xMidYMid meet">
-        <defs>
-            <pattern id="microGrid" width="15" height="15" patternUnits="userSpaceOnUse">
-                <path d="M 15 0 L 0 0 0 15" fill="none" stroke="#111B2C" stroke-width="1" stroke-dasharray="1,2"/>
-            </pattern>
-        </defs>
-
-        <rect width="{w}" height="{h}" fill="url(#microGrid)"/>
-
-        <!-- HUD Targeting Corners -->
-        <path d="M 4 24 L 4 4 L 24 4" fill="none" stroke="#00F0FF" stroke-width="2"/>
-        <path d="M {w-24} 4 L {w-4} 4 L {w-4} 24" fill="none" stroke="#00F0FF" stroke-width="2"/>
-        <path d="M 4 {h-24} L 4 {h-4} L 24 {h-4}" fill="none" stroke="#00F0FF" stroke-width="2"/>
-        <path d="M {w-24} {h-4} L {w-4} {h-4} L {w-4} {h-24}" fill="none" stroke="#00F0FF" stroke-width="2"/>
-
-        <!-- Laminated Core -->
-        {laminations}
-        <rect x="{cx - core_w/2 + thick}" y="{cy - core_h/2 + thick}"
-              width="{core_w - 2*thick}" height="{core_h - 2*thick}"
-              fill="#090E17" stroke="#080C14" stroke-width="2"/>
-        <rect x="{cx - core_w/2 + thick}" y="{cy - core_h/2 + thick}"
-              width="{core_w - 2*thick}" height="{core_h - 2*thick}"
-              fill="url(#microGrid)"/>
-
-        <!-- Animated Magnetic Flux Path -->
-        <rect class="flux-path"
-              x="{cx - core_w/2 + thick/2}" y="{cy - core_h/2 + thick/2}"
-              width="{core_w - thick}" height="{core_h - thick}"
-              fill="none" stroke="#00F0FF" stroke-width="2" stroke-dasharray="6,8"/>
-
-        <!-- Terminals -->
-        <line x1="{left_x}" y1="{cy - core_h/4}" x2="{left_x - 55}" y2="{cy - core_h/4}" stroke="#00F0FF" stroke-width="2"/>
-        <circle cx="{left_x - 55}" cy="{cy - core_h/4}" r="4" fill="#030508" stroke="#00F0FF" stroke-width="2"/>
-        <line x1="{left_x}" y1="{cy + core_h/4}" x2="{left_x - 55}" y2="{cy + core_h/4}" stroke="#00F0FF" stroke-width="2"/>
-        <circle cx="{left_x - 55}" cy="{cy + core_h/4}" r="4" fill="#030508" stroke="#00F0FF" stroke-width="2"/>
-
-        <line x1="{right_x}" y1="{cy - core_h/4}" x2="{right_x + 55}" y2="{cy - core_h/4}" stroke="#00F0FF" stroke-width="2"/>
-        <circle cx="{right_x + 55}" cy="{cy - core_h/4}" r="4" fill="#030508" stroke="#00F0FF" stroke-width="2"/>
-        <line x1="{right_x}" y1="{cy + core_h/4}" x2="{right_x + 55}" y2="{cy + core_h/4}" stroke="#00F0FF" stroke-width="2"/>
-        <circle cx="{right_x + 55}" cy="{cy + core_h/4}" r="4" fill="#030508" stroke="#00F0FF" stroke-width="2"/>
-
-        <!-- Copper Windings -->
-        {windings}
-
-        <!-- Primary Labels -->
-        <text x="{left_x - 68}" y="{cy - 22}" fill="#E2E8F0" font-family="Consolas, monospace" font-size="12" text-anchor="end">PRIMARY COIL</text>
-        <text x="{left_x - 68}" y="{cy - 2}" fill="#00F0FF" font-family="Consolas, monospace" font-size="13" font-weight="bold" text-anchor="end">V1: {v1_txt}</text>
-        <text x="{left_x - 68}" y="{cy + 18}" fill="#64748B" font-family="Consolas, monospace" font-size="12" text-anchor="end">RATED I1: {i1_txt}</text>
-
-        <!-- Secondary Labels -->
-        <text x="{right_x + 68}" y="{cy - 22}" fill="#E2E8F0" font-family="Consolas, monospace" font-size="12" text-anchor="start">SECONDARY COIL</text>
-        <text x="{right_x + 68}" y="{cy - 2}" fill="#00F0FF" font-family="Consolas, monospace" font-size="13" font-weight="bold" text-anchor="start">V2: {v2_txt}</text>
-        <text x="{right_x + 68}" y="{cy + 18}" fill="#64748B" font-family="Consolas, monospace" font-size="12" text-anchor="start">RATED I2: {i2_txt}</text>
-
-        <!-- Flux Center Badge -->
-        <rect x="{cx - 42}" y="{cy - 12}" width="84" height="24" fill="#090E17" stroke="#004455"/>
-        <text x="{cx}" y="{cy + 4}" fill="#00F0FF" font-family="Consolas, monospace" font-size="12" text-anchor="middle">Φ FLUX</text>
-
-        <!-- Turns Ratio Footer -->
-        <text x="{cx}" y="{cy + core_h/2 + 28}" fill="#00FF41" font-family="Consolas, monospace" font-size="16" font-weight="bold" text-anchor="middle">{a_txt}</text>
-        <text x="{cx}" y="{cy + core_h/2 + 46}" fill="#64748B" font-family="Consolas, monospace" font-size="11" text-anchor="middle">{sub_txt}</text>
-        <text x="15" y="{h - 12}" fill="#475569" font-family="Consolas, monospace" font-size="10">SYS.ID: BSEE-TR-NP // NAMEPLATE ANALYSIS: ACTIVE</text>
-    </svg>
-    </body>
-    </html>
-    """
+def autotransformer_capacity(two_winding_kva, V1, V2):
+    """Return same-copper autotransformer kVA capacity and ideal currents."""
+    ratio, _ = autotransformer_ratio(V1, V2)
+    capacity_kva = two_winding_kva / (1 - 1 / ratio)
+    primary_current = capacity_kva * 1000 / V1
+    secondary_current = capacity_kva * 1000 / V2
+    return capacity_kva, primary_current, secondary_current
 
 
 # =============================================================================
-# 5. MAIN LAYOUT RENDERING
+# 3. SESSION STATE INITIALIZATION
+# =============================================================================
+if "v1_val" not in st.session_state:
+    st.session_state.v1_val = "240"
+if "v2_val" not in st.session_state:
+    st.session_state.v2_val = "208"
+if "kva_val" not in st.session_state:
+    st.session_state.kva_val = "10.0"
+
+if "active_inputs" not in st.session_state:
+    st.session_state.active_inputs = (240.0, 208.0, 10.0)
+
+
+# =============================================================================
+# 4. HEADER & LAYOUT
 # =============================================================================
 st.markdown("""
-<div class="main-header">
-    <div class="main-title">/// BSEE TRANSFORMER LABORATORY</div>
-    <div class="sys-status">SYSTEM: ONLINE | MODE: NAMEPLATE ANALYSIS | STATUS: NOMINAL</div>
+<div class="lab-header">
+    <div class="lab-title">BSEE TRANSFORMER DIAGNOSTICS</div>
+    <div class="lab-subtitle">LAB 4, GROUP 5 - AUTOTRANSFORMER ANALYSIS & DESIGN TRADE-OFFS</div>
 </div>
 """, unsafe_allow_html=True)
 
-# -----------------------------------------------------------------------------
-# TOP TIER: Visualization (Left) & Nameplate Input Panel (Right)
-# -----------------------------------------------------------------------------
-col_vis, col_inp = st.columns([6, 4], gap="medium")
+col_left, col_right = st.columns([2.3, 7.7], gap="medium")
 
-with col_vis:
+# -----------------------------------------------------------------------------
+# LEFT PANEL: DESIGN INPUTS
+# -----------------------------------------------------------------------------
+with col_left:
     with st.container(border=True):
-        st.markdown('<div class="hud-title-bar"><span>[ TRANSFORMER VISUALIZATION ]</span></div>', unsafe_allow_html=True)
-        components.html(get_transformer_html(st.session_state.current), height=395)
+        st.markdown('<div class="section-bar">DESIGN INPUTS</div>', unsafe_allow_html=True)
 
-with col_inp:
-    with st.container(border=True):
-        st.markdown('<div class="hud-title-bar"><span>[ NAMEPLATE INPUT PANEL ]</span></div>', unsafe_allow_html=True)
+        v1_str = st.text_input("Primary voltage V1 (V)", key="v1_val")
+        v2_str = st.text_input("Secondary voltage V2 (V)", key="v2_val")
+        kva_str = st.text_input("Equivalent two-winding (kVA)", key="kva_val")
 
-        name_in = st.text_input("NAMEPLATE IDENTIFIER", value="10 kVA 2400/240")
+        update_clicked = st.button("UPDATE ANALYSIS")
+        example_clicked = st.button("LOAD 240/208 V EXAMPLE")
 
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            kva_in = st.text_input("RATED POWER (kVA)", value="10")
-        with c2:
-            v1_in = st.text_input("PRIMARY V1 (V)", value="2400")
-        with c3:
-            v2_in = st.text_input("SECONDARY V2 (V)", value="240")
-
-        c4, c5 = st.columns([1, 2])
-        with c4:
-            freq_in = st.text_input("FREQUENCY (Hz)", value="60")
-        with c5:
-            test_v_in = st.text_input("TEST VOLTAGE (V)", value=str(int(TEST_VOLTAGE_DEFAULT)))
-
-        st.caption("[ SECONDARY IMPEDANCE - OPTIONAL ]")
-        c6, c7 = st.columns([1, 2])
-        with c6:
-            r2_in = st.text_input("R2 (Ω)", value="")
-        with c7:
-            x2_in = st.text_input("X2 (Ω)", value="")
-
-        btn_col1, btn_col2 = st.columns(2)
-        with btn_col1:
-            calc_clicked = st.button("[ CALCULATE & STORE ]", type="primary")
-        with btn_col2:
-            clear_clicked = st.button("[ CLEAR HISTORY ]", type="secondary")
-
-# Handle Button Actions
-if calc_clicked:
-    try:
-        name = name_in.strip() or "UNNAMED NAMEPLATE"
-        kva = validate_positive(kva_in, "Rated Power (kVA)")
-        v1 = validate_positive(v1_in, "Primary Voltage (V1)")
-        v2 = validate_positive(v2_in, "Secondary Voltage (V2)")
-        freq = validate_positive(freq_in, "Frequency")
-        test_v = validate_positive(test_v_in, "Test Voltage")
-
-        calc = calculate_nameplate(kva, v1, v2, freq, test_v)
-
-        z_ref = None
-        if r2_in.strip() or x2_in.strip():
-            r2 = float(r2_in) if r2_in.strip() else 0.0
-            x2 = float(x2_in) if x2_in.strip() else 0.0
-            z2 = complex(r2, x2)
-            z_ref = calculate_reflected_impedance(z2, calc["a"])
-
-        record = {
-            "name": name,
-            "kva": kva,
-            "v1": v1,
-            "v2": v2,
-            "freq": freq,
-            "test_v": test_v,
-            "a": calc["a"],
-            "i1": calc["i1"],
-            "i2": calc["i2"],
-            "v2_test": calc["v2_test"],
-            "vm_add": calc["vm_add"],
-            "vm_sub": calc["vm_sub"],
-            "z_ref": z_ref,
-        }
-        st.session_state.results.append(record)
-        st.session_state.current = record
-        st.rerun()
-
-    except ValueError as exc:
-        st.error(f"[ SYSTEM ERROR ] INVALID NAMEPLATE DATA: {exc}")
-    except Exception:
-        st.error("[ SYSTEM ERROR ] INVALID NAMEPLATE DATA: Numerical positive values are required.")
-
-if clear_clicked:
-    st.session_state.results = []
-    st.session_state.current = None
-    st.rerun()
-
-# -----------------------------------------------------------------------------
-# BOTTOM TIER: Analysis Status (Left) & Calculated Nameplate Results (Right)
-# -----------------------------------------------------------------------------
-col_stat, col_res = st.columns([4, 6], gap="medium")
-
-with col_stat:
-    with st.container(border=True):
-        cur = st.session_state.current
-        last_val = cur["name"][:24] if cur else "NONE"
-        ratio_val = f"{cur['a']:.2f}" if cur else "--"
-        i1_val = f"{cur['i1']:.3f} A" if cur else "--"
-        i2_val = f"{cur['i2']:.3f} A" if cur else "--"
-        v2t_val = f"{cur['v2_test']:.2f} V" if cur else "--"
-        add_val = f"{cur['vm_add']:.2f} V" if cur else "--"
-        sub_val = f"{cur['vm_sub']:.2f} V" if cur else "--"
-
-        if cur and cur["z_ref"] is not None:
-            zr = cur["z_ref"]
-            zref_val = f"{zr.real:.2f}+{zr.imag:.2f}j Ω" if zr.imag >= 0 else f"{zr.real:.2f}{zr.imag:.2f}j Ω"
-        elif cur:
-            zref_val = "N/A"
-        else:
-            zref_val = "--"
-
-        count_val = str(len(st.session_state.results))
-
-        st.markdown(f"""
-        <div class="hud-title-bar">
-            <span>[ ANALYSIS STATUS ]</span>
-            <span class="live-dot">● READY</span>
+        st.markdown("""
+        <div class="muted-note">
+            Step-down model assumes ideal voltage/current relationships. The same-copper comparison uses the specified two-winding kVA as the transformed-power rating.
         </div>
-        <div class="status-row"><span class="status-label">LAST CALCULATED</span><span class="status-val">{last_val}</span></div>
-        <div class="status-row"><span class="status-label">TURNS RATIO (a)</span><span class="status-val">{ratio_val}</span></div>
-        <div class="status-row"><span class="status-label">RATED PRIMARY CURRENT</span><span class="status-val">{i1_val}</span></div>
-        <div class="status-row"><span class="status-label">RATED SECONDARY CURRENT</span><span class="status-val">{i2_val}</span></div>
-        <div class="status-row"><span class="status-label">TEST SECONDARY VOLTAGE</span><span class="status-val">{v2t_val}</span></div>
-        <div class="status-row"><span class="status-label">ADDITIVE POLARITY Vm</span><span class="status-val">{add_val}</span></div>
-        <div class="status-row"><span class="status-label">SUBTRACTIVE POLARITY Vm</span><span class="status-val">{sub_val}</span></div>
-        <div class="status-row"><span class="status-label">REFLECTED IMPEDANCE (Z1)</span><span class="status-val">{zref_val}</span></div>
-        <div class="status-row" style="border-bottom:none;"><span class="status-label">STORED NAMEPLATES</span><span class="status-val">{count_val}</span></div>
         """, unsafe_allow_html=True)
 
-with col_res:
-    with st.container(border=True):
-        st.markdown('<div class="hud-title-bar"><span>[ CALCULATED NAMEPLATE RESULTS ]</span></div>', unsafe_allow_html=True)
+# Handle Button Actions
+if example_clicked:
+    st.session_state.v1_val = "240"
+    st.session_state.v2_val = "208"
+    st.session_state.kva_val = "10.0"
+    st.session_state.active_inputs = (240.0, 208.0, 10.0)
+    st.rerun()
 
-        if st.session_state.results:
-            table_data = [
-                {
-                    "Nameplate": r["name"],
-                    "Turns Ratio (a)": f"{r['a']:.2f}",
-                    "Rated I1 (A)": f"{r['i1']:.3f}",
-                    "Rated I2 (A)": f"{r['i2']:.3f}",
-                    "Additive Vm (V)": f"{r['vm_add']:.2f}",
-                    "Subtractive Vm (V)": f"{r['vm_sub']:.2f}",
-                }
-                for r in st.session_state.results
-            ]
-            df = pd.DataFrame(table_data)
-            st.dataframe(df, use_container_width=True, hide_index=True, height=270)
+if update_clicked:
+    try:
+        v1_parsed = float(v1_str)
+        v2_parsed = float(v2_str)
+        kva_parsed = float(kva_str)
+        if v1_parsed <= v2_parsed or v2_parsed <= 0:
+            st.error("For this step-down model, voltages must satisfy V1 > V2 > 0.")
+        elif kva_parsed <= 0:
+            st.error("The equivalent two-winding rating must be greater than zero.")
         else:
-            st.markdown(
-                '<div style="text-align:center; color:#475569; padding: 112px 0; font-size:0.9rem;">AWAITING NAMEPLATE ANALYSIS...</div>',
-                unsafe_allow_html=True
-            )
+            st.session_state.active_inputs = (v1_parsed, v2_parsed, kva_parsed)
+    except ValueError:
+        st.error("Every input must contain a valid number.")
+
+# Run calculations on active valid inputs
+v1, v2, two_winding_kva = st.session_state.active_inputs
+ratio, saving = autotransformer_ratio(v1, v2)
+capacity_kva, primary_current, secondary_current = autotransformer_capacity(two_winding_kva, v1, v2)
+common_current = secondary_current - primary_current
+advantage = 1 / (1 - 1 / ratio)
+transformed_kva = capacity_kva / advantage
+conducted_kva = capacity_kva - transformed_kva
+
+# -----------------------------------------------------------------------------
+# RIGHT PANEL: CHART, COMPARISON TABLE, AND READOUT
+# -----------------------------------------------------------------------------
+with col_right:
+    # 1. Chart Section
+    with st.container(border=True):
+        st.markdown('<div class="section-bar">COPPER SAVING  /  SAME-COPPER COMPARISON</div>', unsafe_allow_html=True)
+
+        fig, ax = plt.subplots(figsize=(9, 3.0), dpi=110)
+        fig.patch.set_facecolor(SCREEN)
+        ax.set_facecolor(SCREEN)
+
+        ratio_max = max(4.0, ratio * 1.05, max(vin / vout for vin, vout in COMPARISON_PAIRS) * 1.05)
+        ratio_plot = np.linspace(1.001, ratio_max, 300)
+        ax.plot(ratio_plot, (1 - 1 / ratio_plot) * 100, color=CYAN, linewidth=2, label="Theoretical copper saving")
+        ax.scatter([ratio], [saving], color=AMBER, edgecolor=SCREEN, linewidth=1, s=75, zorder=4, label=f"Selected: a = {ratio:.3f}")
+
+        for vin, vout in COMPARISON_PAIRS:
+            pair_ratio, pair_saving = autotransformer_ratio(vin, vout)
+            ax.scatter([pair_ratio], [pair_saving], color=BLUE, s=38, zorder=3)
+
+        ax.set_xlabel("Turns ratio, a = V1/V2", color=TEXT, fontsize=9)
+        ax.set_ylabel("Copper saving (%)", color=TEXT, fontsize=9)
+        ax.set_xlim(1, ratio_max)
+        ax.set_ylim(0, 100)
+        ax.grid(color=BORDER, alpha=0.65)
+        ax.tick_params(colors=MUTED, labelsize=8)
+        for spine in ax.spines.values():
+            spine.set_color(BORDER)
+        ax.legend(facecolor=PANEL, edgecolor=BORDER, labelcolor=TEXT, fontsize=8, prop={"family": "Consolas", "size": 8})
+        fig.tight_layout()
+
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
+
+    # 2. Voltage Pair Comparison Table
+    with st.container(border=True):
+        st.markdown('<div class="section-bar">VOLTAGE PAIR COMPARISON</div>', unsafe_allow_html=True)
+
+        comparison_rows = [(v1, v2, "USER INPUT"), *[(vin, vout, "REFERENCE") for vin, vout in COMPARISON_PAIRS]]
+        table_records = []
+        for vin, vout, tag in comparison_rows:
+            pair_ratio, pair_saving = autotransformer_ratio(vin, vout)
+            pair_capacity, _, _ = autotransformer_capacity(two_winding_kva, vin, vout)
+            table_records.append({
+                "Source": tag,
+                "V1 / V2 (V)": f"{vin:g} / {vout:g}",
+                "Ratio a": f"{pair_ratio:.3f}",
+                "Copper saved": f"{pair_saving:.1f}%",
+                "AT capacity (kVA)": f"{pair_capacity:.2f}",
+            })
+
+        st.dataframe(pd.DataFrame(table_records), use_container_width=True, hide_index=True)
+
+    # 3. Design Readout & Lab Interpretation
+    with st.container(border=True):
+        st.markdown('<div class="section-bar">DESIGN READOUT & LAB INTERPRETATION</div>', unsafe_allow_html=True)
+
+        readout_html = f"""
+        <div class="readout-box"><span class="readout-heading">SELECTED DESIGN: {v1:g} V TO {v2:g} V</span>
+Turns ratio a = V1/V2 = {ratio:.3f}; theoretical copper saving = {saving:.1f}%.
+For the same copper as a {two_winding_kva:.2f} kVA two-winding unit, ideal autotransformer capacity = {capacity_kva:.2f} kVA ({advantage:.2f}x).
+At this capacity: I1 = {primary_current:.2f} A, I2 = {secondary_current:.2f} A; common-winding current = {common_current:.2f} A.
+Power transfer is approximately {transformed_kva:.2f} kVA electromagnetically and {conducted_kva:.2f} kVA conductively.
+
+<span class="readout-heading">GUIDE QUESTION INTERPRETATION</span>
+As a approaches 1, the voltage difference becomes small and the theoretical copper-saving fraction 1 - 1/a approaches 0. In the same-copper comparison, however, the kVA multiplier grows sharply because a larger share of the load is transferred conductively. This makes autotransformers useful for modest buck/boost duties.
+
+An autotransformer is not suitable where galvanic isolation is required, including reducing 240 V to safety extra-low voltage such as 24 V: input and output remain electrically connected, so a fault can place hazardous voltage on the load.
+
+A practical sustainable use is voltage adjustment on interconnected distribution feeders or industrial systems with closely matched voltage levels. Reduced winding material can lower equipment mass and resource use, provided protection, fault levels, and isolation requirements are addressed.</div>
+        """
+        st.markdown(readout_html, unsafe_allow_html=True)
